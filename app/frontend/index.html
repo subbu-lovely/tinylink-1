@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TinyLink-1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+  <div class="bg-white p-6 rounded shadow-md w-full max-w-md">
+    <h1 class="text-2xl font-bold mb-4 text-center">TinyLink-1</h1>
+
+    <!-- Input form -->
+    <form id="linkForm" class="flex flex-col gap-4">
+      <input type="url" id="longUrl" placeholder="Enter long URL" required
+        class="border border-gray-300 rounded p-2 w-full"/>
+      <button type="submit" class="bg-blue-500 text-white p-2 rounded hover:bg-blue-600">
+        Shorten URL
+      </button>
+    </form>
+
+    <!-- Shortened link display -->
+    <div id="result" class="mt-4 text-center"></div>
+
+    <!-- Links list -->
+    <ul id="linksList" class="mt-6 space-y-2"></ul>
+  </div>
+
+  <script>
+    const form = document.getElementById('linkForm');
+    const resultDiv = document.getElementById('result');
+    const linksList = document.getElementById('linksList');
+
+    // Handle form submission
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const longUrl = document.getElementById('longUrl').value;
+      const res = await fetch('/links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ longUrl })
+      });
+      const data = await res.json();
+      resultDiv.innerHTML = `
+        Short URL: 
+        <a href="/${data.code}" class="text-blue-500" target="_blank">
+          ${window.location.origin}/${data.code}
+        </a>
+        <button onclick="copyToClipboard('${window.location.origin}/${data.code}')" class="ml-2 bg-gray-200 px-2 rounded hover:bg-gray-300">
+          Copy
+        </button>
+      `;
+      loadLinks();
+      form.reset();
+    });
+
+    // Load all links
+    async function loadLinks() {
+      const res = await fetch('/links');
+      const links = await res.json();
+      linksList.innerHTML = '';
+      links.forEach(link => {
+        const li = document.createElement('li');
+        li.className = "bg-gray-50 p-2 rounded flex justify-between items-center";
+        li.innerHTML = `
+          <span class="truncate max-w-[150px]">${link.url}</span>
+          <div class="flex items-center gap-2">
+            <span class="text-gray-600">Clicks: ${link.clicks}</span>
+            <a href="/${link.code}" target="_blank" class="text-blue-500">${link.code}</a>
+            <button onclick="copyToClipboard('${window.location.origin}/${link.code}')" class="ml-2 bg-gray-200 px-2 rounded hover:bg-gray-300">Copy</button>
+            <button onclick="deleteLink('${link.code}')" class="ml-2 bg-red-500 text-white px-2 rounded hover:bg-red-600">Delete</button>
+          </div>
+        `;
+        linksList.appendChild(li);
+      });
+    }
+
+    // Copy short URL to clipboard
+    function copyToClipboard(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        alert("Copied to clipboard!");
+      });
+    }
+
+    // Delete link
+    async function deleteLink(code) {
+      if (confirm("Are you sure you want to delete this link?")) {
+        await fetch(`/links/${code}`, { method: 'DELETE' });
+        loadLinks();
+      }
+    }
+
+    loadLinks();
+  </script>
+</body>
+</html>
